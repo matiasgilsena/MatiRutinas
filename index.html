@@ -387,7 +387,7 @@ function lastVift(c,pid){const r=c?.tests?.rounds||{};for(const k of Object.keys
 const runDist=(v,r)=>Math.round(v/3.6*(num(r.pct)||0)/100*(num(r.work)||0));
 const runFmt=r=>`${num(r.work)||0}" de trabajo / ${num(r.rest)||0}" de pausa · ${num(r.pct)||0}% VIFT · ${num(r.sets)||1} ${num(r.sets)===1?'serie':'series'} × ${num(r.reps)||0} pasadas${num(r.setRest)?` · ${num(r.setRest)}' entre series`:''}`;
 const rxOf=(e,w)=>(e.rx||[])[w-1]||'';
-function setClubColor(){const c=S.view==='coachhome'||S.view==='clubform'?null:club();const col=okCol(c?.color,'#8b5a2b'),c2=okCol(c?.color2,'#3d2413'),R=document.documentElement.style;
+function setClubColor(){const c=S.view==='coachhome'||S.view==='clubform'||(S.view==='home'&&mode==='fb'&&!S.lock)?null:club();const col=okCol(c?.color,'#8b5a2b'),c2=okCol(c?.color2,'#3d2413'),R=document.documentElement.style;
   R.setProperty('--club',col);R.setProperty('--on-club',onCol(col));R.setProperty('--club2',c2);R.setProperty('--on-club2',onCol(c2));document.querySelector('meta[name=theme-color]')?.setAttribute('content',c2)}
 
 /* ---------- ui helpers ---------- */
@@ -418,6 +418,7 @@ const installCard=()=>mode!=='fb'||isStandalone()||ls.get('inst-no')?'':`<div cl
 const demoNote=()=>mode==='local'?`<p class="note-demo">Modo prueba: los datos de ejemplo y lo que cargues quedan guardados solo en este dispositivo. Para que cada jugadora lo use desde su celular hay que conectar la base de datos.</p>`:'';
 
 V.home=()=>{const c=club(),cs=clubsSorted();
+  if(mode==='fb'&&!S.lock)return bar('Rutina',false,`<button class="pill" data-act="coach">${ic('lock')}Entrenador</button>`)+`<main class="wrap view"><section class="empty"><h1>${S.coach?'Hola, entrenador':'¡Hola!'}</h1>${S.coach?`<p class="muted">Ya estás adentro. Desde acá entrás a tus clubes y personalizados.</p><p><button class="btn" data-act="coach">Ir a mis clubes</button></p>`:`<p class="muted">Para ver tu rutina, abrí el link de tu club que te mandó tu entrenador por WhatsApp.</p><p class="muted">Después podés agregarla a la pantalla de inicio desde ese link y te va a abrir siempre tu club.</p>`}</section></main>`;
   let h=bar(c?c.name:'Rutina',false,`<button class="pill" data-act="coach">${ic('lock')}Entrenador</button>`);
   if(!c)return h+`<main class="wrap view"><section class="empty"><h1>Todavía no hay ningún club</h1><p class="muted">Entrá como entrenador para crear el primero.</p><p><button class="btn" data-act="coach">Entrar como entrenador</button></p></section>${demoNote()}</main>`;
   const wk=curWeek(c),W=weeksOf(c);
@@ -596,8 +597,16 @@ function render(){pendingRender=false;setClubColor();
   if(!ready){app.innerHTML=`<p style="padding:40px 20px;text-align:center">${esc(S.loadMsg||'Cargando…')}</p>`;return}
   app.innerHTML=(V[S.view]||V.home)();hydrate()}
 function go(view,extra){Object.assign(S,extra||{});S.view=view;render();window.scrollTo(0,0)}
-function pickClub(){const h=location.hash.match(/^#c-([\w-]+)$/);let lk=h&&D.clubs[h[1]]?h[1]:null;if(lk)ls.set('lock-club',lk);else if(!h&&mode==='fb'&&D.clubs[ls.get('lock-club')])lk=ls.get('lock-club');
-  if(lk){S.lock=lk;S.clubId=lk}
+function urlClub(){let q=null;try{q=new URLSearchParams(location.search).get('c')}catch(e){}const h=location.hash.match(/^#c-([\w-]+)$/);return q||(h&&h[1])||null}
+function setManifest(){const l=document.querySelector('link[rel=manifest]');if(!l||mode!=='fb'||!S.lock||l.dataset.c===S.lock)return;
+  try{const dir=location.origin+location.pathname.replace(/[^/]*$/,''),st=dir+'?c='+S.lock;
+    const m={name:'Rutina',short_name:'Rutina',description:'Rutina, testeos y resistencia del plantel',lang:'es',id:st,start_url:st,scope:dir,display:'standalone',orientation:'portrait',background_color:'#ffffff',theme_color:'#3d2413',
+      icons:[{src:dir+'icon-192.png',sizes:'192x192',type:'image/png',purpose:'any maskable'},{src:dir+'icon-512.png',sizes:'512x512',type:'image/png',purpose:'any maskable'}]};
+    l.href=URL.createObjectURL(new Blob([JSON.stringify(m)],{type:'application/manifest+json'}));l.dataset.c=S.lock}catch(e){}}
+function pickClub(){const id=urlClub();let lk=id&&D.clubs[id]?id:null;
+  if(lk){ls.set('lock-club',lk);if(location.hash){try{history.replaceState(null,'',location.pathname+'?c='+lk)}catch(e){}}}
+  else if(!id&&mode==='fb'&&!S.coach&&D.clubs[ls.get('lock-club')])lk=ls.get('lock-club');
+  S.lock=null;if(lk){S.lock=lk;S.clubId=lk;setManifest()}
   else if(!D.clubs[S.clubId]){const last=ls.get('last-club');S.clubId=D.clubs[last]?last:(clubsSorted()[0]?.id||null)}
   if(S.clubId)Store.watchLogs(S.clubId)}
 function switchClub(id){const doIt=()=>{S.clubId=id;ls.set('last-club',id);Store.watchLogs(id);S.edit=normEdit(club());S.dirty=false;S.rweek=null;render()};
@@ -660,7 +669,7 @@ const A={
     Store.put('clubs',id,x);D.clubs[id]=D.clubs[id]||x;toast(f.kind==='ind'?'Personalizado creado':'Club creado');A.open({id});S.ctab=f.kind==='ind'?'plan':'plantel';render()},
   clubdel(d){const c=D.clubs[d.id];ask({title:'Borrar',text:`Se borra ${c.name} con su plantel, rutina, testeos y todos los registros. No se puede deshacer. Escribí el nombre para confirmar.`,fields:[{id:'n',label:'Nombre'}],ok:'Borrar definitivamente',danger:true},v=>{
     if(String(v.n||'').trim()!==String(c.name).trim()){toast('El nombre no coincide');return}Store.delClubLogs(d.id);Store.del('clubs',d.id);delete D.clubs[d.id];if(S.clubId===d.id){S.clubId=null;S.dirty=false;S.edit=null;pickClub()}toast('Borrado');go('coachhome')})},
-  clublink(d){copyText(location.href.split('#')[0]+'#c-'+d.id)},
+  clublink(d){copyText(location.origin+location.pathname+'?c='+d.id)},
   copyplan(){const src=D.clubs[document.getElementById('cpsrc')?.value],dst=D.clubs[S.cf.id];if(!src||!dst)return;ask({title:'Copiar rutina',text:`Se reemplaza la rutina y los tests de ${dst.name} por los de ${src.name}. Las jugadoras no cambian.`,ok:'Copiar'},()=>{
     const x=normEdit(dst);x.plan=normEdit(src).plan;x.plan.custom={};x.tests.defs=clone(normEdit(src).tests.defs);Store.put('clubs',S.cf.id,x);D.clubs[S.cf.id]=x;if(S.clubId===S.cf.id)S.edit=normEdit(x);toast('Rutina copiada')})},
   seed(){seedDemo(true);toast('Club de ejemplo creado');render()},
@@ -727,7 +736,7 @@ async function init(){const cfg=window.FIREBASE_CONFIG;
   if(cfg&&cfg.apiKey){try{const fb=n=>loadScript('firebase-'+n+'-compat.js').catch(()=>loadScript('https://www.gstatic.com/firebasejs/10.12.2/firebase-'+n+'-compat.js'));await fb('app');await fb('firestore');await fb('auth');
       firebase.initializeApp(cfg);fs=firebase.firestore();try{await fs.enablePersistence({synchronizeTabs:true})}catch(e){}mode='fb';
       try{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
-      firebase.auth().onAuthStateChanged(u=>{const was=S.coach;S.coach=!!u;if(was&&!u&&['coach','coachhome','clubform'].includes(S.view)){S.view='home'}softRender()});
+      firebase.auth().onAuthStateChanged(u=>{const was=S.coach;S.coach=!!u;if(was&&!u&&['coach','coachhome','clubform'].includes(S.view)){S.view='home'}if(u&&!was&&S.view==='home'&&!urlClub()){S.lock=null;enterCoach();return}softRender()});
       const t=setTimeout(()=>{if(!ready){S.loadMsg='Todavía no nos pudimos conectar. Revisá tu conexión a internet.';render()}},10000);
       fs.collection('app').doc('settings').onSnapshot(d=>{D.settings=d.exists?d.data():{}},()=>{});
       fs.collection('clubs').onSnapshot(s=>{clearTimeout(t);D.clubs={};s.forEach(d=>D.clubs[d.id]=d.data());const first=!ready;ready=true;if(first||!D.clubs[S.clubId])pickClub();
