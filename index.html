@@ -418,7 +418,7 @@ const installCard=()=>mode!=='fb'||isStandalone()||ls.get('inst-no')?'':`<div cl
 const demoNote=()=>mode==='local'?`<p class="note-demo">Modo prueba: los datos de ejemplo y lo que cargues quedan guardados solo en este dispositivo. Para que cada jugadora lo use desde su celular hay que conectar la base de datos.</p>`:'';
 
 V.home=()=>{const c=club(),cs=clubsSorted();
-  if(mode==='fb'&&!S.lock)return bar('Rutina',false,`<button class="pill" data-act="coach">${ic('lock')}Entrenador</button>`)+`<main class="wrap view"><section class="empty"><h1>${S.coach?'Hola, entrenador':'¡Hola!'}</h1>${S.coach?`<p class="muted">Ya estás adentro. Desde acá entrás a tus clubes y personalizados.</p><p><button class="btn" data-act="coach">Ir a mis clubes</button></p>`:`<p class="muted">Para ver tu rutina, abrí el link de tu club que te mandó tu entrenador por WhatsApp.</p><p class="muted">Después podés agregarla a la pantalla de inicio desde ese link y te va a abrir siempre tu club.</p>`}</section></main>`;
+  if(mode==='fb'&&!S.lock)return bar('Rutina',false,`<button class="pill" data-act="coach">${ic('lock')}Entrenador</button>`)+`<main class="wrap view"><section class="empty"><h1>${S.coach?'Hola, entrenador':'¡Hola!'}</h1>${S.coach?`<p class="muted">Ya estás adentro. Desde acá entrás a tus clubes y personalizados.</p><p><button class="btn" data-act="coach">Ir a mis clubes</button></p>`:(isStandalone()?`<p class="muted">Este ícono no sabe cuál es tu club. Borralo, abrí el link de tu club que te mandó tu entrenador por WhatsApp y volvé a agregar la app al inicio desde ahí.</p>`:`<p class="muted">Para ver tu rutina, abrí el link de tu club que te mandó tu entrenador por WhatsApp.</p><p class="muted">Después podés agregarla a la pantalla de inicio desde ese link y te va a abrir siempre tu club.</p>`)}</section></main>`;
   let h=bar(c?c.name:'Rutina',false,`<button class="pill" data-act="coach">${ic('lock')}Entrenador</button>`);
   if(!c)return h+`<main class="wrap view"><section class="empty"><h1>Todavía no hay ningún club</h1><p class="muted">Entrá como entrenador para crear el primero.</p><p><button class="btn" data-act="coach">Entrar como entrenador</button></p></section>${demoNote()}</main>`;
   const wk=curWeek(c),W=weeksOf(c);
@@ -598,15 +598,10 @@ function render(){pendingRender=false;setClubColor();
   app.innerHTML=(V[S.view]||V.home)();hydrate()}
 function go(view,extra){Object.assign(S,extra||{});S.view=view;render();window.scrollTo(0,0)}
 function urlClub(){let q=null;try{q=new URLSearchParams(location.search).get('c')}catch(e){}const h=location.hash.match(/^#c-([\w-]+)$/);return q||(h&&h[1])||null}
-function setManifest(){const l=document.querySelector('link[rel=manifest]');if(!l||mode!=='fb'||!S.lock||l.dataset.c===S.lock)return;
-  try{const dir=location.origin+location.pathname.replace(/[^/]*$/,''),st=dir+'?c='+S.lock;
-    const m={name:'Rutina',short_name:'Rutina',description:'Rutina, testeos y resistencia del plantel',lang:'es',id:st,start_url:st,scope:dir,display:'standalone',orientation:'portrait',background_color:'#ffffff',theme_color:'#3d2413',
-      icons:[{src:dir+'icon-192.png',sizes:'192x192',type:'image/png',purpose:'any maskable'},{src:dir+'icon-512.png',sizes:'512x512',type:'image/png',purpose:'any maskable'}]};
-    l.href=URL.createObjectURL(new Blob([JSON.stringify(m)],{type:'application/manifest+json'}));l.dataset.c=S.lock}catch(e){}}
 function pickClub(){const id=urlClub();let lk=id&&D.clubs[id]?id:null;
   if(lk){ls.set('lock-club',lk);if(location.hash){try{history.replaceState(null,'',location.pathname+'?c='+lk)}catch(e){}}}
   else if(!id&&mode==='fb'&&!S.coach&&D.clubs[ls.get('lock-club')])lk=ls.get('lock-club');
-  S.lock=null;if(lk){S.lock=lk;S.clubId=lk;setManifest()}
+  S.lock=null;if(lk){S.lock=lk;S.clubId=lk}
   else if(!D.clubs[S.clubId]){const last=ls.get('last-club');S.clubId=D.clubs[last]?last:(clubsSorted()[0]?.id||null)}
   if(S.clubId)Store.watchLogs(S.clubId)}
 function switchClub(id){const doIt=()=>{S.clubId=id;ls.set('last-club',id);Store.watchLogs(id);S.edit=normEdit(club());S.dirty=false;S.rweek=null;render()};
