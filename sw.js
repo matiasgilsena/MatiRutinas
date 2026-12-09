@@ -1,6 +1,6 @@
 // Guarda la app en el celular para que abra rápido y funcione aunque falle la señal.
 // Siempre intenta traer la versión más nueva primero.
-const CACHE = 'pretemporada-v5';
+const CACHE = 'pretemporada-v6';
 const BASE = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(BASE)).catch(() => {})); });
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
